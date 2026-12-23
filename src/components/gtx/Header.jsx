@@ -57,7 +57,7 @@ export default function GtxHeader() {
             </Link>
           ))}
           <GtxButton href="/contato" size="sm" onClick={() => setOpen(false)}>
-            Pedir diagnóstico de receita
+            Pedir diagnóstico
           </GtxButton>
         </nav>
       </div>
