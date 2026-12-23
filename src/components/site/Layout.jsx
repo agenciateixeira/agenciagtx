@@ -2,7 +2,8 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { useRouter } from 'next/router';
-import { VtHeader, VtFooter } from '../vt/Chrome';
+import GtxHeader from '../gtx/Header';
+import GtxFooter from '../gtx/Footer';
 import { breadcrumbSchema, canonicalUrl } from '../../lib/seo';
 
 export default function Layout({
@@ -20,7 +21,7 @@ export default function Layout({
 
   useEffect(() => {
     const root = document.getElementById('conteudo');
-    if (!root || variant === 'vt') return undefined;
+    if (!root || variant === 'vt' || variant === 'gtx') return undefined;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const nodes = [...root.querySelectorAll('.section, .proof, .contact')];
     if (reduce) {
@@ -66,12 +67,14 @@ export default function Layout({
           />
         ))}
       </Head>
-      <div className="vt">
-        <a className="vt-skip" href="#conteudo">Pular para o conteúdo</a>
-        <VtHeader />
+      <div className="gtx-chrome">
+        <a className="gtx-skip" href="#conteudo">Pular para o conteúdo</a>
+        <GtxHeader />
       </div>
       {variant === 'vt' ? (
         <main id="conteudo" className="vt">{children}</main>
+      ) : variant === 'gtx' ? (
+        <main id="conteudo" className="gtx">{children}</main>
       ) : (
         <div className="site">
           <main id="conteudo">
@@ -95,9 +98,7 @@ export default function Layout({
           </main>
         </div>
       )}
-      <div className="vt">
-        <VtFooter />
-      </div>
+      <GtxFooter />
     </>
   );
 }
