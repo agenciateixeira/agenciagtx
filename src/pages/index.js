@@ -1,20 +1,15 @@
 import Layout from '../components/site/Layout';
-import Contact from '../components/vt/Contact';
-import { Hero, Works, Services, Process } from '../components/vt/HomeSections';
+import Home from '../components/gtx/Home';
 
-export default function Home() {
+export default function HomePage() {
   return (
     <Layout
-      variant="vt"
-      title="GTX | Lojas Shopify, mídia paga e IA"
-      description="Lojas Shopify sob medida, mídia paga, implantação de IA, landing pages e sistemas. A GTX constrói o que a sua empresa vende e opera. Diagnóstico de 30 minutos."
+      variant="gtx"
+      title="GTX | Consultoria de Receita"
+      description="A GTX transforma aquisição, dados e sistemas em receita previsível. Diagnóstico de 30 minutos, direto com quem executa, sem contrato."
       crumbs={[{ href: '/', label: 'Início' }]}
     >
-      <Hero />
-      <Works />
-      <Services />
-      <Process />
-      <Contact />
+      <Home />
     </Layout>
   );
 }

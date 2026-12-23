@@ -1,6 +1,7 @@
 import '../styles/globals.css'
 import '../styles/site.css'
 import '../styles/vitrine.css'
+import '../styles/gtx.css'
 import { useEffect } from 'react'
 import { useRouter } from 'next/router'
 import localFont from 'next/font/local'
