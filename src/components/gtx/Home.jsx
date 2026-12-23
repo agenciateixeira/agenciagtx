@@ -128,8 +128,7 @@ export function HomeHero() {
           <h1>Crescimento previsível.<br /><em>Da campanha ao caixa.</em></h1>
           <p className="gtx-lead">A GTX opera o motor comercial inteiro, da campanha à margem no caixa.</p>
           <div className="gtx-actions">
-            <GtxButton href="/contato">Pedir diagnóstico</GtxButton>
-            <GtxButton href="/solucoes" variant="line-light">Ver os 3 pilares</GtxButton>
+            <GtxButton href="/solucoes">Ver os 3 pilares</GtxButton>
           </div>
         </div>
         <HeroStack />
