@@ -6,6 +6,7 @@ import {
   GARGALO_OPTIONS,
   frenteFromGargalo,
 } from '../../lib/leadHubspot';
+import { readAttribution as readStoredAttribution } from '../../lib/attribution';
 
 const defaultOptions = [
   { value: 'Implantação de IA', label: 'Implantação de IA' },
@@ -15,21 +16,7 @@ const defaultOptions = [
 ];
 
 export function readAttribution() {
-  const params = new URLSearchParams(window.location.search);
-  const keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid'];
-  let stored = {};
-  try {
-    stored = JSON.parse(sessionStorage.getItem('gtx_utm') || '{}');
-  } catch (error) {
-    stored = {};
-  }
-  keys.forEach((key) => {
-    const value = params.get(key);
-    if (value) stored[key] = value;
-  });
-  if (!stored.landing) stored.landing = window.location.pathname;
-  sessionStorage.setItem('gtx_utm', JSON.stringify(stored));
-  return stored;
+  return readStoredAttribution();
 }
 
 async function submitLead(payload) {
@@ -77,7 +64,7 @@ function DiagnosticoForm({ page }) {
       principal_gargalo: gargalo,
       frente_de_interesse: frenteFromGargalo(gargalo),
       pagina: page,
-      pagina_de_origem: page || attribution.landing,
+      pagina_de_origem: attribution.pagina_de_origem || attribution.landing || page,
       website: data.get('website'),
       ...attribution,
     };
@@ -186,6 +173,10 @@ export default function LeadForm({
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
 
+  useEffect(() => {
+    readAttribution();
+  }, []);
+
   if (variant === 'diagnostico') {
     return <DiagnosticoForm page={page} />;
   }
@@ -209,7 +200,7 @@ export default function LeadForm({
       mensagem: data.get('mensagem'),
       interesse: interesse || data.get('interesse'),
       pagina: page,
-      pagina_de_origem: page || attribution.landing,
+      pagina_de_origem: attribution.pagina_de_origem || attribution.landing || page,
       website: data.get('website'),
       ...attribution,
     };

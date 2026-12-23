@@ -20,7 +20,7 @@ export default function Politica() {
             <h2>Quem é o responsável</h2>
             <p>GTX Gestão e Implementações Digitais, CNPJ 41.768.146/0001-69. Contato: contato@agenciagtx.com.br.</p>
             <h2>O que coletamos</h2>
-            <p>No formulário: nome, email, WhatsApp, empresa, mensagem, a página de origem e os parâmetros de campanha presentes na visita (utm e gclid).</p>
+            <p>No formulário: nome, email, WhatsApp, empresa, mensagem, a página de origem, o referrer externo e os parâmetros de campanha presentes na visita (utm, gclid e fbclid).</p>
             <p>No clique do WhatsApp, o número é o da própria conversa. Não guardamos o conteúdo do chat neste site.</p>
             <p>A visita pode registrar página, identificador de sessão e dados técnicos se o rastreamento do site estiver configurado.</p>
             <h2>Para que usamos</h2>

@@ -23,6 +23,7 @@ function DiagnosticoForm({ page }) {
     const data = new FormData(form);
     const interesse = data.get('interesse') || needs[0];
     const link = (data.get('link') || '').toString().trim();
+    const attribution = readAttribution();
     const payload = {
       nome: data.get('nome'),
       email: data.get('email'),
@@ -31,8 +32,9 @@ function DiagnosticoForm({ page }) {
       mensagem: `Precisa de: ${interesse}. Link da loja ou do site atual: ${link || 'não informado'}.`,
       interesse,
       pagina: page,
+      pagina_de_origem: attribution.pagina_de_origem || attribution.landing || page,
       website: data.get('website'),
-      ...readAttribution(),
+      ...attribution,
     };
 
     try {

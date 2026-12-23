@@ -120,3 +120,242 @@ export function compactProperties(properties) {
     Object.entries(properties).filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== ''),
   );
 }
+
+const PAID_MEDIUM_TOKENS = [
+  'cpc',
+  'ppc',
+  'paid',
+  'paid_social',
+  'paidsocial',
+  'ads',
+  'display',
+  'remarketing',
+  'retargeting',
+  'sponsored',
+  'cpm',
+];
+
+const SEARCH_HOST_TOKENS = [
+  'google.',
+  'bing.',
+  'duckduckgo.',
+  'yahoo.',
+  'ecosia.',
+  'search.brave.com',
+  'yandex.',
+];
+
+const SOCIAL_HOST_TOKENS = [
+  'instagram.',
+  'facebook.',
+  'fb.',
+  'linkedin.',
+  'lnkd.in',
+  'youtube.',
+  'youtu.be',
+  'tiktok.',
+  't.co',
+  'x.com',
+  'twitter.',
+  'threads.',
+];
+
+const SOCIAL_SOURCE_TOKENS = [
+  'instagram',
+  'facebook',
+  'fb',
+  'meta',
+  'linkedin',
+  'youtube',
+  'tiktok',
+  'twitter',
+  'x',
+  'threads',
+];
+
+export const TIPO_DE_TRAFEGO_LABELS = {
+  pago: 'Pago',
+  organico: 'Orgânico',
+  social_organico: 'Social orgânico',
+  referencia: 'Referência',
+  email: 'Email',
+  direto: 'Direto',
+};
+
+function normalizeToken(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function hostnameFrom(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const url = raw.includes('://') ? new URL(raw) : new URL(`https://${raw}`);
+    return url.hostname.replace(/^www\./, '').toLowerCase();
+  } catch (error) {
+    return raw.replace(/^www\./, '').toLowerCase();
+  }
+}
+
+function hostMatches(host, tokens) {
+  if (!host) return false;
+  return tokens.some((token) => {
+    if (token.endsWith('.')) {
+      return host.includes(token) || host === token.slice(0, -1) || host.endsWith(`.${token.slice(0, -1)}`);
+    }
+    return host === token || host.endsWith(`.${token}`);
+  });
+}
+
+function sourceMatches(source, tokens) {
+  const value = normalizeToken(source);
+  if (!value) return false;
+  return tokens.some((token) => {
+    if (token.length <= 2) return value === token;
+    return value === token || value.includes(token);
+  });
+}
+
+function mediumEquals(medium, values) {
+  const value = normalizeToken(medium).replace(/[\s-]+/g, '_');
+  return values.includes(value);
+}
+
+function hasPaidSignal(input) {
+  if (input.gclid || input.fbclid || input.ttclid) return true;
+  const medium = normalizeToken(input.utm_medium);
+  return PAID_MEDIUM_TOKENS.some((token) => medium.includes(token));
+}
+
+function isSearchReferrer(referrer) {
+  return hostMatches(hostnameFrom(referrer), SEARCH_HOST_TOKENS);
+}
+
+function isSocialReferrer(referrer) {
+  return hostMatches(hostnameFrom(referrer), SOCIAL_HOST_TOKENS);
+}
+
+function isSocialSource(source) {
+  const host = hostnameFrom(source);
+  if (hostMatches(host, SOCIAL_HOST_TOKENS)) return true;
+  return sourceMatches(source, SOCIAL_SOURCE_TOKENS);
+}
+
+function isExternalReferrer(referrer) {
+  const host = hostnameFrom(referrer);
+  if (!host) return false;
+  if (host === 'agenciagtx.com.br' || host.endsWith('.agenciagtx.com.br')) return false;
+  if (host === 'vercel.app' || host.endsWith('.vercel.app')) return false;
+  return true;
+}
+
+function readableDomain(referrer) {
+  return hostnameFrom(referrer).replace(/[-–—]/g, '');
+}
+
+function paidChannel(input) {
+  const source = normalizeToken(input.utm_source);
+  const referrerHost = hostnameFrom(input.referrer_origem);
+  if (input.ttclid || source.includes('tiktok') || hostMatches(referrerHost, ['tiktok.'])) {
+    return 'TikTok Ads';
+  }
+  if (input.gclid || source.includes('google') || source.includes('adwords') || hostMatches(referrerHost, ['google.'])) {
+    return 'Google Ads';
+  }
+  if (
+    input.fbclid
+    || source.includes('facebook')
+    || source.includes('instagram')
+    || source.includes('meta')
+    || source === 'fb'
+    || hostMatches(referrerHost, ['facebook.', 'instagram.', 'fb.'])
+  ) {
+    return 'Meta Ads';
+  }
+  if (source.includes('linkedin') || hostMatches(referrerHost, ['linkedin.', 'lnkd.in'])) {
+    return 'LinkedIn Ads';
+  }
+  return 'Mídia Paga';
+}
+
+function organicChannel(input) {
+  const source = normalizeToken(input.utm_source);
+  const referrerHost = hostnameFrom(input.referrer_origem);
+  if (source.includes('google') || hostMatches(referrerHost, ['google.'])) {
+    return 'Google Orgânico';
+  }
+  return 'Busca Orgânica';
+}
+
+function socialChannel(input) {
+  const source = normalizeToken(input.utm_source);
+  const referrerHost = hostnameFrom(input.referrer_origem);
+  if (source.includes('instagram') || hostMatches(referrerHost, ['instagram.'])) {
+    return 'Instagram Orgânico';
+  }
+  if (source.includes('linkedin') || hostMatches(referrerHost, ['linkedin.', 'lnkd.in'])) {
+    return 'LinkedIn Orgânico';
+  }
+  if (source.includes('youtube') || hostMatches(referrerHost, ['youtube.', 'youtu.be'])) {
+    return 'YouTube Orgânico';
+  }
+  return 'Social Orgânico';
+}
+
+export function classifyTraffic(input = {}) {
+  const data = {
+    utm_source: String(input.utm_source || '').trim(),
+    utm_medium: String(input.utm_medium || '').trim(),
+    utm_campaign: String(input.utm_campaign || '').trim(),
+    gclid: String(input.gclid || '').trim(),
+    fbclid: String(input.fbclid || '').trim(),
+    ttclid: String(input.ttclid || '').trim(),
+    referrer_origem: String(input.referrer_origem || '').trim(),
+  };
+
+  let tipo_de_trafego = 'direto';
+
+  if (hasPaidSignal(data)) {
+    tipo_de_trafego = 'pago';
+  } else if (
+    mediumEquals(data.utm_medium, ['email', 'newsletter'])
+    || mediumEquals(data.utm_source, ['email', 'newsletter'])
+  ) {
+    tipo_de_trafego = 'email';
+  } else if (
+    mediumEquals(data.utm_medium, ['organic', 'seo'])
+    || isSearchReferrer(data.referrer_origem)
+  ) {
+    tipo_de_trafego = 'organico';
+  } else if (
+    mediumEquals(data.utm_medium, ['social', 'organic_social', 'bio'])
+    || isSocialReferrer(data.referrer_origem)
+    || isSocialSource(data.utm_source)
+  ) {
+    tipo_de_trafego = 'social_organico';
+  } else if (
+    isExternalReferrer(data.referrer_origem)
+    || mediumEquals(data.utm_medium, ['referral', 'partner', 'indicacao'])
+  ) {
+    tipo_de_trafego = 'referencia';
+  }
+
+  let canal_de_aquisicao = 'Direto';
+  if (tipo_de_trafego === 'pago') canal_de_aquisicao = paidChannel(data);
+  if (tipo_de_trafego === 'email') canal_de_aquisicao = 'Email';
+  if (tipo_de_trafego === 'organico') canal_de_aquisicao = organicChannel(data);
+  if (tipo_de_trafego === 'social_organico') canal_de_aquisicao = socialChannel(data);
+  if (tipo_de_trafego === 'referencia') {
+    const domain = readableDomain(data.referrer_origem);
+    canal_de_aquisicao = domain ? `Referência (${domain})` : 'Referência';
+  }
+
+  return {
+    tipo_de_trafego,
+    canal_de_aquisicao: canal_de_aquisicao.replace(/[-–—]/g, ' ').replace(/\s+/g, ' ').trim(),
+  };
+}

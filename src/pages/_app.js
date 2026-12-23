@@ -8,6 +8,7 @@ import { useRouter } from 'next/router'
 import localFont from 'next/font/local'
 import { trackGaEvent } from '../lib/ga4'
 import { loadTrackers } from '../lib/loadTrackers'
+import { captureAttribution } from '../lib/attribution'
 
 // Fontes da marca, servidas pelo próprio site (subconjunto latino, woff2).
 const fustat = localFont({
@@ -44,14 +45,17 @@ function MyApp({ Component, pageProps }) {
   const router = useRouter()
 
   useEffect(() => {
+    captureAttribution()
     loadTrackers()
     import('../lib/sessionTracking')
       .then((module) => {
+        module.captureSessionAttribution()
         module.trackSession().catch(() => {})
       })
 
     const onRoute = (url) => {
       if (typeof window === 'undefined') return
+      captureAttribution()
       if (window.fbq) window.fbq('track', 'PageView')
       trackGaEvent('page_view', { page_path: url })
     }

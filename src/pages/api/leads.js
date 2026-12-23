@@ -15,6 +15,8 @@ import {
   labelOf,
   mapLegacyInteresse,
   splitName,
+  classifyTraffic,
+  TIPO_DE_TRAFEGO_LABELS,
 } from '../../lib/leadHubspot';
 
 const HUBSPOT = 'https://api.hubapi.com';
@@ -154,6 +156,17 @@ async function saveDeal(token, contactId, lead) {
     frente_de_interesse: lead.frente_de_interesse,
     faturamento_mensal_faixa: lead.faturamento_mensal_faixa,
     principal_gargalo: lead.principal_gargalo,
+    tipo_de_trafego: lead.tipo_de_trafego,
+    canal_de_aquisicao: lead.canal_de_aquisicao,
+    utm_source: lead.utm_source,
+    utm_medium: lead.utm_medium,
+    utm_campaign: lead.utm_campaign,
+    utm_content: lead.utm_content,
+    utm_term: lead.utm_term,
+    gclid: lead.gclid,
+    fbclid: lead.fbclid,
+    pagina_de_origem: lead.pagina_de_origem,
+    referrer_origem: lead.referrer_origem,
   });
 
   const existing = await findOpenDeal(token, contactId);
@@ -298,6 +311,8 @@ function noteBody(lead) {
     `Telefone: ${lead.telefone || ''}`,
     `Mensagem: ${lead.mensagem || ''}`,
     'Origem: site',
+    `Tipo de tráfego: ${TIPO_DE_TRAFEGO_LABELS[lead.tipo_de_trafego] || lead.tipo_de_trafego || ''}`,
+    `Canal de aquisição: ${lead.canal_de_aquisicao || ''}`,
     `Landing: ${lead.landing || ''}`,
     `utm_source: ${lead.utm_source || ''}`,
     `utm_medium: ${lead.utm_medium || ''}`,
@@ -305,6 +320,8 @@ function noteBody(lead) {
     `utm_content: ${lead.utm_content || ''}`,
     `utm_term: ${lead.utm_term || ''}`,
     `gclid: ${lead.gclid || ''}`,
+    `fbclid: ${lead.fbclid || ''}`,
+    `Referrer de origem: ${lead.referrer_origem || ''}`,
   ];
   return lines.map((line) => escapeHtml(line)).join('<br>');
 }
@@ -347,7 +364,17 @@ export default async function handler(req, res) {
   const empresa = clean(body.empresa, 200);
   const mensagem = clean(body.mensagem, 4000);
   const pagina = clean(body.pagina, 300);
-  const pagina_de_origem = clean(body.pagina_de_origem, 300) || pagina || clean(body.landing, 300);
+  const landing = clean(body.landing, 500) || clean(body.pagina_de_origem, 500);
+  const pagina_de_origem = landing || pagina;
+  const attribution = classifyTraffic({
+    utm_source: clean(body.utm_source, 200),
+    utm_medium: clean(body.utm_medium, 200),
+    utm_campaign: clean(body.utm_campaign, 200),
+    gclid: clean(body.gclid, 500),
+    fbclid: clean(body.fbclid, 500),
+    ttclid: clean(body.ttclid, 500),
+    referrer_origem: clean(body.referrer_origem, 2000),
+  });
   const classification = resolveClassification(body);
 
   if (!nome || !email || !telefone || !empresa || !validEmail(email)) {
@@ -391,14 +418,19 @@ export default async function handler(req, res) {
     frente_de_interesse: classification.frente_de_interesse,
     faturamento_mensal_faixa: classification.faturamento_mensal_faixa,
     principal_gargalo: classification.principal_gargalo,
-    landing: clean(body.landing, 300),
+    landing,
     utm_source: clean(body.utm_source, 200),
     utm_medium: clean(body.utm_medium, 200),
     utm_campaign: clean(body.utm_campaign, 200),
     utm_content: clean(body.utm_content, 200),
     utm_term: clean(body.utm_term, 200),
-    gclid: clean(body.gclid, 200),
-    dealName: [empresa || nome, classification.interesse || 'Diagnóstico de receita'].filter(Boolean).join('. '),
+    gclid: clean(body.gclid, 500),
+    fbclid: clean(body.fbclid, 500),
+    ttclid: clean(body.ttclid, 500),
+    referrer_origem: clean(body.referrer_origem, 2000),
+    tipo_de_trafego: attribution.tipo_de_trafego,
+    canal_de_aquisicao: attribution.canal_de_aquisicao,
+    dealName: [empresa || nome, classification.interesse || 'Diagnóstico'].filter(Boolean).join('. '),
   };
 
   try {
@@ -419,6 +451,10 @@ export default async function handler(req, res) {
       utm_content: lead.utm_content,
       utm_term: lead.utm_term,
       gclid: lead.gclid,
+      fbclid: lead.fbclid,
+      referrer_origem: lead.referrer_origem,
+      tipo_de_trafego: lead.tipo_de_trafego,
+      canal_de_aquisicao: lead.canal_de_aquisicao,
     }));
 
     const isCareer = lead.interesse === 'Carreiras';
