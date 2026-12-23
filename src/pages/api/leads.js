@@ -1,3 +1,22 @@
+import {
+  DEAL_PIPELINE,
+  DEAL_STAGE_CLOSED,
+  DEAL_STAGE_NOVO,
+  FATURAMENTO_OPTIONS,
+  FATURAMENTO_VALUES,
+  FRENTE_OPTIONS,
+  FRENTE_VALUES,
+  GARGALO_OPTIONS,
+  GARGALO_VALUES,
+  compactProperties,
+  emailDomain,
+  frenteFromGargalo,
+  isFreeEmailDomain,
+  labelOf,
+  mapLegacyInteresse,
+  splitName,
+} from '../../lib/leadHubspot';
+
 const HUBSPOT = 'https://api.hubapi.com';
 
 function clean(value, max = 2000) {
@@ -7,6 +26,22 @@ function clean(value, max = 2000) {
 
 function validEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function hubspotFailure(action, result) {
+  const message = result?.json?.message || result?.json?.raw || `Falha ao ${action}`;
+  console.error('[leads] HubSpot', action, result?.status || '', message, result?.json?.errors || '');
+  const error = new Error(message);
+  error.status = result?.status || 502;
+  error.action = action;
+  return error;
 }
 
 async function hubspot(path, token, options = {}) {
@@ -46,6 +81,8 @@ async function saveContact(token, properties) {
     return upsert.json.results[0].id;
   }
 
+  console.error('[leads] HubSpot upsert de contato falhou, tentando busca por email', upsert.status, upsert.json?.message || '');
+
   const search = await hubspot('/crm/v3/objects/contacts/search', token, {
     method: 'POST',
     body: {
@@ -56,6 +93,10 @@ async function saveContact(token, properties) {
     },
   });
 
+  if (!search.ok) {
+    throw hubspotFailure('buscar contato', search);
+  }
+
   const existing = search.json?.results?.[0]?.id;
   if (existing) {
     const patched = await hubspot(`/crm/v3/objects/contacts/${existing}`, token, {
@@ -63,6 +104,7 @@ async function saveContact(token, properties) {
       body: { properties },
     });
     if (patched.ok) return existing;
+    throw hubspotFailure('atualizar contato', patched);
   }
 
   const created = await hubspot('/crm/v3/objects/contacts', token, {
@@ -71,20 +113,191 @@ async function saveContact(token, properties) {
   });
   if (created.ok && created.json?.id) return created.json.id;
 
-  const detail = upsert.json?.message || created.json?.message || 'Falha ao gravar contato';
-  const error = new Error(detail);
-  error.status = upsert.status || created.status;
-  throw error;
+  throw hubspotFailure('criar contato', created.ok ? upsert : created);
+}
+
+async function findOpenDeal(token, contactId) {
+  const assoc = await hubspot(`/crm/v4/objects/contacts/${contactId}/associations/deals?limit=100`, token);
+  if (!assoc.ok) {
+    throw hubspotFailure('listar negócios do contato', assoc);
+  }
+
+  const ids = (assoc.json?.results || [])
+    .map((item) => item.toObjectId || item.id)
+    .filter(Boolean)
+    .map((id) => String(id));
+
+  if (!ids.length) return null;
+
+  const batch = await hubspot('/crm/v3/objects/deals/batch/read', token, {
+    method: 'POST',
+    body: {
+      properties: ['dealname', 'pipeline', 'dealstage', 'hs_lastmodifieddate'],
+      inputs: ids.map((id) => ({ id })),
+    },
+  });
+
+  if (!batch.ok) {
+    throw hubspotFailure('ler negócios do contato', batch);
+  }
+
+  const openDeals = (batch.json?.results || [])
+    .filter((deal) => deal.properties?.pipeline === DEAL_PIPELINE)
+    .filter((deal) => !DEAL_STAGE_CLOSED.has(String(deal.properties?.dealstage || '')))
+    .sort((a, b) => String(b.properties?.hs_lastmodifieddate || '').localeCompare(String(a.properties?.hs_lastmodifieddate || '')));
+
+  return openDeals[0] || null;
+}
+
+async function saveDeal(token, contactId, lead) {
+  const properties = compactProperties({
+    frente_de_interesse: lead.frente_de_interesse,
+    faturamento_mensal_faixa: lead.faturamento_mensal_faixa,
+    principal_gargalo: lead.principal_gargalo,
+  });
+
+  const existing = await findOpenDeal(token, contactId);
+  if (existing?.id) {
+    if (Object.keys(properties).length) {
+      const patched = await hubspot(`/crm/v3/objects/deals/${existing.id}`, token, {
+        method: 'PATCH',
+        body: { properties },
+      });
+      if (!patched.ok) {
+        throw hubspotFailure('atualizar negócio aberto', patched);
+      }
+    }
+    return { id: existing.id, created: false };
+  }
+
+  const created = await hubspot('/crm/v3/objects/deals', token, {
+    method: 'POST',
+    body: {
+      properties: {
+        dealname: lead.dealName,
+        pipeline: DEAL_PIPELINE,
+        dealstage: DEAL_STAGE_NOVO,
+        ...properties,
+      },
+      associations: [
+        {
+          to: { id: contactId },
+          types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 3 }],
+        },
+      ],
+    },
+  });
+
+  if (!created.ok || !created.json?.id) {
+    throw hubspotFailure('criar negócio', created);
+  }
+
+  return { id: created.json.id, created: true };
+}
+
+async function saveNote(token, lead, contactId, dealId) {
+  const associations = [
+    {
+      to: { id: contactId },
+      types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 202 }],
+    },
+  ];
+  if (dealId) {
+    associations.push({
+      to: { id: dealId },
+      types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 214 }],
+    });
+  }
+
+  const note = await hubspot('/crm/v3/objects/notes', token, {
+    method: 'POST',
+    body: {
+      properties: {
+        hs_timestamp: Date.now(),
+        hs_note_body: noteBody(lead),
+      },
+      associations,
+    },
+  });
+
+  if (!note.ok) {
+    throw hubspotFailure('gravar nota', note);
+  }
+
+  return note.json?.id || true;
+}
+
+async function associateDefault(token, fromType, fromId, toType, toId) {
+  const result = await hubspot(
+    `/crm/v4/objects/${fromType}/${fromId}/associations/default/${toType}/${toId}`,
+    token,
+    { method: 'PUT' },
+  );
+  if (!result.ok) {
+    throw hubspotFailure(`associar ${fromType} a ${toType}`, result);
+  }
+}
+
+async function saveCompany(token, lead, contactId, dealId) {
+  const domain = emailDomain(lead.email);
+  if (isFreeEmailDomain(domain)) return null;
+
+  try {
+    const search = await hubspot('/crm/v3/objects/companies/search', token, {
+      method: 'POST',
+      body: {
+        filterGroups: [
+          { filters: [{ propertyName: 'domain', operator: 'EQ', value: domain }] },
+        ],
+        properties: ['name', 'domain'],
+        limit: 1,
+      },
+    });
+
+    if (!search.ok) {
+      throw hubspotFailure('buscar empresa', search);
+    }
+
+    let companyId = search.json?.results?.[0]?.id;
+    if (!companyId) {
+      const created = await hubspot('/crm/v3/objects/companies', token, {
+        method: 'POST',
+        body: {
+          properties: compactProperties({
+            name: lead.empresa || domain,
+            domain,
+          }),
+        },
+      });
+      if (!created.ok || !created.json?.id) {
+        throw hubspotFailure('criar empresa', created);
+      }
+      companyId = created.json.id;
+    }
+
+    await associateDefault(token, 'contacts', contactId, 'companies', companyId);
+    if (dealId) {
+      await associateDefault(token, 'deals', dealId, 'companies', companyId);
+    }
+    return companyId;
+  } catch (error) {
+    console.error('[leads] HubSpot empresa', error.status || '', error.message);
+    return null;
+  }
 }
 
 function noteBody(lead) {
   const lines = [
     `Página: ${lead.pagina || ''}`,
+    `Página de origem: ${lead.pagina_de_origem || ''}`,
+    `Frente de interesse: ${labelOf(FRENTE_OPTIONS, lead.frente_de_interesse)}`,
+    `Faturamento mensal: ${labelOf(FATURAMENTO_OPTIONS, lead.faturamento_mensal_faixa)}`,
+    `Principal gargalo: ${labelOf(GARGALO_OPTIONS, lead.principal_gargalo)}`,
     `Interesse: ${lead.interesse || ''}`,
     `Empresa: ${lead.empresa || ''}`,
     `Telefone: ${lead.telefone || ''}`,
     `Mensagem: ${lead.mensagem || ''}`,
-    `Origem: site`,
+    'Origem: site',
     `Landing: ${lead.landing || ''}`,
     `utm_source: ${lead.utm_source || ''}`,
     `utm_medium: ${lead.utm_medium || ''}`,
@@ -93,7 +306,29 @@ function noteBody(lead) {
     `utm_term: ${lead.utm_term || ''}`,
     `gclid: ${lead.gclid || ''}`,
   ];
-  return lines.join('\n');
+  return lines.map((line) => escapeHtml(line)).join('<br>');
+}
+
+function resolveClassification(body) {
+  const gargalo = clean(body.principal_gargalo, 80);
+  const faturamento = clean(body.faturamento_mensal_faixa, 80);
+  const frenteInformada = clean(body.frente_de_interesse, 80);
+  const interesse = clean(body.interesse, 120);
+  const legado = mapLegacyInteresse(interesse);
+
+  const principal_gargalo = GARGALO_VALUES.has(gargalo) ? gargalo : legado.gargalo;
+  const frente_de_interesse = FRENTE_VALUES.has(frenteInformada)
+    ? frenteInformada
+    : (frenteFromGargalo(principal_gargalo) || legado.frente);
+  const faturamento_mensal_faixa = FATURAMENTO_VALUES.has(faturamento) ? faturamento : '';
+
+  return {
+    interesse,
+    principal_gargalo,
+    frente_de_interesse,
+    faturamento_mensal_faixa,
+    diagnostico: Boolean(gargalo || faturamento || frenteInformada),
+  };
 }
 
 export default async function handler(req, res) {
@@ -111,26 +346,51 @@ export default async function handler(req, res) {
   const telefone = clean(body.telefone, 40);
   const empresa = clean(body.empresa, 200);
   const mensagem = clean(body.mensagem, 4000);
-  const interesse = clean(body.interesse, 120);
   const pagina = clean(body.pagina, 300);
+  const pagina_de_origem = clean(body.pagina_de_origem, 300) || pagina || clean(body.landing, 300);
+  const classification = resolveClassification(body);
 
-  if (!nome || !email || !telefone || !empresa || !mensagem || !validEmail(email)) {
+  if (!nome || !email || !telefone || !empresa || !validEmail(email)) {
+    return res.status(400).json({ ok: false, message: 'Preencha nome, email, WhatsApp e empresa.' });
+  }
+
+  if (clean(body.faturamento_mensal_faixa, 80) && !FATURAMENTO_VALUES.has(clean(body.faturamento_mensal_faixa, 80))) {
+    return res.status(400).json({ ok: false, message: 'Selecione uma faixa de faturamento válida.' });
+  }
+  if (clean(body.principal_gargalo, 80) && !GARGALO_VALUES.has(clean(body.principal_gargalo, 80))) {
+    return res.status(400).json({ ok: false, message: 'Selecione um gargalo válido.' });
+  }
+  if (clean(body.frente_de_interesse, 80) && !FRENTE_VALUES.has(clean(body.frente_de_interesse, 80))) {
+    return res.status(400).json({ ok: false, message: 'Selecione uma frente de interesse válida.' });
+  }
+
+  if (classification.diagnostico) {
+    if (!classification.faturamento_mensal_faixa || !classification.principal_gargalo) {
+      return res.status(400).json({ ok: false, message: 'Selecione o faturamento mensal e o principal gargalo.' });
+    }
+  } else if (!mensagem) {
     return res.status(400).json({ ok: false, message: 'Preencha nome, email, WhatsApp, empresa e mensagem.' });
   }
 
   const token = process.env.HUBSPOT_PRIVATE_APP_TOKEN;
   if (!token) {
+    console.error('[leads] HUBSPOT_PRIVATE_APP_TOKEN ausente');
     return res.status(500).json({ ok: false, message: 'Configuração do servidor incompleta.' });
   }
 
+  const { firstname, lastname } = splitName(nome);
   const lead = {
     nome,
     email,
     telefone,
     empresa,
     mensagem,
-    interesse,
+    interesse: classification.interesse,
     pagina,
+    pagina_de_origem,
+    frente_de_interesse: classification.frente_de_interesse,
+    faturamento_mensal_faixa: classification.faturamento_mensal_faixa,
+    principal_gargalo: classification.principal_gargalo,
     landing: clean(body.landing, 300),
     utm_source: clean(body.utm_source, 200),
     utm_medium: clean(body.utm_medium, 200),
@@ -138,61 +398,44 @@ export default async function handler(req, res) {
     utm_content: clean(body.utm_content, 200),
     utm_term: clean(body.utm_term, 200),
     gclid: clean(body.gclid, 200),
+    dealName: [empresa || nome, classification.interesse || 'Diagnóstico de receita'].filter(Boolean).join('. '),
   };
 
   try {
-    const contactId = await saveContact(token, {
+    const contactId = await saveContact(token, compactProperties({
       email,
-      firstname: nome,
+      firstname,
+      lastname,
       phone: telefone,
+      mobilephone: telefone,
       company: empresa,
-    });
+      frente_de_interesse: lead.frente_de_interesse,
+      faturamento_mensal_faixa: lead.faturamento_mensal_faixa,
+      principal_gargalo: lead.principal_gargalo,
+      pagina_de_origem: lead.pagina_de_origem,
+      utm_source: lead.utm_source,
+      utm_medium: lead.utm_medium,
+      utm_campaign: lead.utm_campaign,
+      utm_content: lead.utm_content,
+      utm_term: lead.utm_term,
+      gclid: lead.gclid,
+    }));
 
-    const note = await hubspot('/crm/v3/objects/notes', token, {
-      method: 'POST',
-      body: {
-        properties: {
-          hs_timestamp: Date.now(),
-          hs_note_body: noteBody(lead),
-        },
-        associations: [
-          {
-            to: { id: contactId },
-            types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 202 }],
-          },
-        ],
-      },
-    });
-
-    const isCareer = interesse === 'Carreiras';
-    const dealName = [empresa || nome, interesse || pagina].filter(Boolean).join('. ');
-    const deal = isCareer
-      ? { ok: false }
-      : await hubspot('/crm/v3/objects/deals', token, {
-      method: 'POST',
-      body: {
-        properties: {
-          dealname: dealName || 'Lead do site',
-          pipeline: 'default',
-          dealstage: 'appointmentscheduled',
-        },
-        associations: [
-          {
-            to: { id: contactId },
-            types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 3 }],
-          },
-        ],
-      },
-    });
+    const isCareer = lead.interesse === 'Carreiras';
+    const deal = isCareer ? null : await saveDeal(token, contactId, lead);
+    const noteId = await saveNote(token, lead, contactId, deal?.id);
+    const companyId = await saveCompany(token, lead, contactId, deal?.id);
 
     return res.status(200).json({
       ok: true,
       contactId,
-      note: note.ok,
-      deal: deal.ok,
+      note: Boolean(noteId),
+      deal: Boolean(deal?.id),
+      dealCreated: Boolean(deal?.created),
+      companyId: companyId || null,
     });
   } catch (error) {
-    console.error('[leads] HubSpot', error.status || '', error.message);
+    console.error('[leads] HubSpot', error.action || '', error.status || '', error.message);
     return res.status(502).json({ ok: false, message: 'Não foi possível enviar agora. Tente de novo ou chame no WhatsApp.' });
   }
 }
