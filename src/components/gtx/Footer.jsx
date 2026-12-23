@@ -11,7 +11,7 @@ export default function GtxFooter() {
             <Link href="/" className="gtx-brand" aria-label="GTX, início">
               <GtxLogo />
             </Link>
-            <p>Consultoria de Receita: aquisição orientada a margem, RevOps e dados, e engenharia sob medida.</p>
+            <p>RevOps, dados e performance para crescimento previsível.</p>
           </div>
           <div>
             <h5>Soluções</h5>

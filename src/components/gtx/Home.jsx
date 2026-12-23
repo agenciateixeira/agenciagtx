@@ -1,39 +1,121 @@
+import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import GtxButton from './GtxButton';
-import { GTX_EMAIL, GTX_WHATSAPP_DISPLAY, GTX_WHATSAPP_HREF } from '../../lib/gtxContact';
+import { GTX_WHATSAPP_HREF } from '../../lib/gtxContact';
 
-function HeroDiagram() {
+const PILLARS = [
+  {
+    id: 'aquisicao',
+    n: '01',
+    title: 'Aquisição & Performance',
+    items: ['Mídia paga', 'Loja que converte', 'Funil com margem'],
+    detail: 'Gestão de mídia paga, loja de alta conversão e funis orientados a margem.',
+    href: '/solucoes#aquisicao',
+    icon: 'acquire',
+  },
+  {
+    id: 'revops',
+    n: '02',
+    title: 'RevOps, Dados & Inteligência',
+    items: ['Atribuição confiável', 'CRM organizado', 'Painel executivo'],
+    detail: 'Atribuição confiável, CRM estruturado, painéis executivos e proteção da margem.',
+    href: '/solucoes#revops',
+    icon: 'revops',
+  },
+  {
+    id: 'engenharia',
+    n: '03',
+    title: 'Engenharia & Sistemas',
+    items: ['Integrações', 'Automações', 'Sistemas sob medida'],
+    detail: 'Integrações, automações no fluxo atual e sistemas pensados para vender e operar.',
+    href: '/solucoes#engenharia',
+    icon: 'build',
+  },
+];
+
+const STEPS = [
+  { n: '01', title: 'Diagnóstico', text: '30 minutos, direto com quem executa.' },
+  { n: '02', title: 'Arquitetura', text: 'O que entra agora, e o que fica depois.' },
+  { n: '03', title: 'Implementação', text: 'Entrega no fluxo que o time já usa.' },
+  { n: '04', title: 'Governança', text: 'Leitura semanal e ajuste com dado real.' },
+];
+
+function PillarIcon({ name }) {
+  const common = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: '1.7',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': 'true',
+  };
+
+  if (name === 'acquire') {
+    return (
+      <svg {...common}>
+        <path d="M4 19V5" />
+        <path d="M4 19h16" />
+        <path d="M8 15l3.2-4.2 3 2.4L20 7" />
+      </svg>
+    );
+  }
+
+  if (name === 'revops') {
+    return (
+      <svg {...common}>
+        <ellipse cx="12" cy="6" rx="7" ry="3" />
+        <path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
+        <path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" />
+      </svg>
+    );
+  }
+
   return (
-    <svg className="gtx-hero-svg" viewBox="0 0 440 470" width="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <marker id="gtxArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-          <path d="M0 0L10 5L0 10z" fill="#C49F56" />
-        </marker>
-      </defs>
-      <g fill="none" stroke="#C49F56" strokeWidth="1">
-        <rect x="20" y="10" width="400" height="74" />
-        <rect x="20" y="130" width="400" height="74" />
-        <rect x="20" y="250" width="400" height="74" />
-        <rect x="20" y="380" width="400" height="80" fill="rgba(196,159,86,.10)" />
-        <path d="M220 84v46" markerEnd="url(#gtxArrow)" />
-        <path d="M220 204v46" markerEnd="url(#gtxArrow)" />
-        <path d="M220 324v56" markerEnd="url(#gtxArrow)" />
-      </g>
-      <g fontFamily="var(--font-plex), IBM Plex Mono, monospace" fontSize="11" fill="#C49F56" letterSpacing="2">
-        <text x="42" y="36">01</text>
-        <text x="42" y="156">02</text>
-        <text x="42" y="276">03</text>
-      </g>
-      <g fill="#FFFFFF" fontSize="19" fontWeight="600" fontFamily="var(--font-fustat), Fustat, sans-serif">
-        <text x="42" y="62">Aquisição & Performance</text>
-        <text x="42" y="182">RevOps, Dados & Inteligência</text>
-        <text x="42" y="302">Engenharia & Sistemas</text>
-      </g>
-      <text x="220" y="428" textAnchor="middle" fill="#C49F56" fontFamily="var(--font-lora), Lora, serif" fontStyle="italic" fontSize="28">
-        Receita previsível
-      </text>
+    <svg {...common}>
+      <rect x="3.5" y="4.5" width="17" height="12" rx="2" />
+      <path d="M8 20h8" />
+      <path d="M12 16.5V20" />
     </svg>
+  );
+}
+
+function HeroStack() {
+  return (
+    <div className="gtx-hero-stack">
+      {PILLARS.map((pillar, index) => (
+        <div key={pillar.id} className="gtx-hero-stack-item">
+          <article className="gtx-live gtx-hero-card">
+            <div className="gtx-hero-card-top">
+              <span className="gtx-badge-num">{pillar.n}</span>
+              <span className="gtx-ico">
+                <PillarIcon name={pillar.icon} />
+              </span>
+            </div>
+            <h3>{pillar.title}</h3>
+          </article>
+          {index < PILLARS.length - 1 ? (
+            <span className="gtx-hero-join" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M12 5v14" />
+                <path d="M7 14l5 5 5-5" />
+              </svg>
+            </span>
+          ) : null}
+        </div>
+      ))}
+      <span className="gtx-hero-join" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <path d="M12 5v14" />
+          <path d="M7 14l5 5 5-5" />
+        </svg>
+      </span>
+      <article className="gtx-hero-result">
+        <span className="gtx-mono">Resultado</span>
+        <strong>Crescimento previsível</strong>
+      </article>
+    </div>
   );
 }
 
@@ -42,16 +124,15 @@ export function HomeHero() {
     <section className="gtx-hero gtx-night">
       <div className="gtx-wrap gtx-hero-grid">
         <div>
-          <div className="gtx-eyebrow">Consultoria de Receita · RevOps · Dados · Performance</div>
-          <h1>Transformamos aquisição, dados e sistemas em <em>receita previsível.</em></h1>
-          <p className="gtx-lead">A maioria das empresas compra tráfego de um lado, software de outro e tenta fechar a conta na planilha. A GTX desenha e opera o motor inteiro, da campanha à margem real no caixa.</p>
-          <p className="gtx-note">Atendimento remoto para empresas em todo o Brasil, desde 2017. Diagnóstico inicial de 30 minutos, direto com quem executa, sem contrato.</p>
+          <div className="gtx-eyebrow">RevOps · Dados · Performance</div>
+          <h1>Crescimento previsível.<br /><em>Da campanha ao caixa.</em></h1>
+          <p className="gtx-lead">A GTX opera o motor comercial inteiro, da campanha à margem no caixa.</p>
           <div className="gtx-actions">
-            <GtxButton href="/contato">Pedir diagnóstico de receita</GtxButton>
-            <GtxButton href="/solucoes" variant="line-light">Conhecer os 3 pilares</GtxButton>
+            <GtxButton href="/contato">Pedir diagnóstico</GtxButton>
+            <GtxButton href="/solucoes" variant="line-light">Ver os 3 pilares</GtxButton>
           </div>
         </div>
-        <HeroDiagram />
+        <HeroStack />
       </div>
     </section>
   );
@@ -62,18 +143,18 @@ export function HomeFacts() {
     <section className="gtx-night gtx-facts-wrap">
       <div className="gtx-wrap">
         <div className="gtx-facts">
-          <div>
-            <b>Desde 2017</b>
-            <span>Agência GTX em operação.</span>
-          </div>
-          <div>
-            <b>Atendimento remoto no Brasil</b>
-            <span>Empresas de todo o país.</span>
-          </div>
-          <div>
-            <b>Diagnóstico de 30 minutos</b>
-            <span>Sem contrato; se não couber, a conversa acaba ali.</span>
-          </div>
+          <article className="gtx-live gtx-fact">
+            <b>2017</b>
+            <span>Operação contínua.</span>
+          </article>
+          <article className="gtx-live gtx-fact">
+            <b>Brasil</b>
+            <span>Atendimento remoto nacional.</span>
+          </article>
+          <article className="gtx-live gtx-fact">
+            <b>30 min</b>
+            <span>Diagnóstico direto, sem contrato.</span>
+          </article>
         </div>
       </div>
     </section>
@@ -85,27 +166,25 @@ export function HomeProblem() {
     <section className="gtx-deep">
       <div className="gtx-wrap">
         <div className="gtx-sec-head">
-          <div className="gtx-eyebrow">O ponto cego da operação</div>
-          <h2>O problema raramente é falta de anúncio. Quase sempre é falta de arquitetura.</h2>
-          <p className="gtx-lead gtx-muted">Escalar mídia sobre um funil sem atribuição, CRM desorganizado e processos manuais só acelera o desperdício.</p>
-        </div>
-        <div className="gtx-two">
-          <p>Agências de tráfego costumam parar no clique. Consultorias de dados raramente entendem de aquisição e conversão na ponta. Casas de software entregam código sem compromisso com receita.</p>
-          <p>A GTX existe exatamente nessa interseção: trazemos rigor de ciência de dados, governança contra vazamentos de receita e engenharia aplicada para fazer o investimento comercial render de verdade.</p>
+          <div className="gtx-eyebrow">Ponto cego</div>
+          <h2>O gargalo é arquitetura.</h2>
         </div>
         <div className="gtx-grid3 gtx-probs">
-          <div>
-            <span className="gtx-mono">01</span>
-            <p>Mídia sem leitura de margem: o painel de anúncios comemora ROAS enquanto o caixa aperta.</p>
-          </div>
-          <div>
-            <span className="gtx-mono">02</span>
-            <p>Dados fragmentados: CRM, loja, financeiro e atendimento não conversam entre si.</p>
-          </div>
-          <div>
-            <span className="gtx-mono">03</span>
-            <p>Vazamento silencioso: leads sem retorno, processos manuais repetitivos e falhas operacionais que corroem conversão.</p>
-          </div>
+          <article className="gtx-live gtx-prob">
+            <span className="gtx-badge-num">01</span>
+            <h3>Mídia sem margem</h3>
+            <p>O painel celebra ROAS enquanto o caixa aperta.</p>
+          </article>
+          <article className="gtx-live gtx-prob">
+            <span className="gtx-badge-num">02</span>
+            <h3>Dados fragmentados</h3>
+            <p>CRM, loja e financeiro não conversam.</p>
+          </article>
+          <article className="gtx-live gtx-prob">
+            <span className="gtx-badge-num">03</span>
+            <h3>Vazamento silencioso</h3>
+            <p>Leads sem retorno corroem a conversão.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -113,42 +192,69 @@ export function HomeProblem() {
 }
 
 export function HomePillars({ compact = false }) {
+  const [active, setActive] = useState(0);
+
   return (
     <section className="gtx-paper" id="solucoes">
       <div className="gtx-wrap">
         {compact ? (
-          <p className="gtx-muted gtx-extra gtx-compact-lead">Cada pilar responde a uma pergunta objetiva da diretoria: como trazer demanda qualificada, como enxergar e proteger a receita real, e como eliminar gargalos operacionais com engenharia.</p>
+          <p className="gtx-muted gtx-extra gtx-compact-lead">Comece pelo gargalo mais urgente.</p>
         ) : (
           <div className="gtx-sec-head">
             <div className="gtx-eyebrow">Como atuamos</div>
-            <h2>Três frentes independentes na contratação, integradas na execução.</h2>
-            <p className="gtx-lead gtx-muted">Você pode começar pelo gargalo mais urgente e evoluir para a arquitetura completa conforme a operação ganha tração.</p>
-            <p className="gtx-muted gtx-extra">Cada pilar responde a uma pergunta objetiva da diretoria: como trazer demanda qualificada, como enxergar e proteger a receita real, e como eliminar gargalos operacionais com engenharia.</p>
+            <h2>Três pilares. Uma operação.</h2>
+            <p className="gtx-lead gtx-muted">Comece pelo gargalo mais urgente.</p>
           </div>
         )}
-        <div className="gtx-grid3">
-          <article className="gtx-card gtx-goldtop gtx-pillar" id="aquisicao">
-            <span className="gtx-num">01</span>
-            <h3>Aquisição & Performance</h3>
-            <p>Gestão de mídia paga (Meta, Google e LinkedIn), e-commerce de alta conversão e funis orientados a margem, não a métricas de vaidade.</p>
-            <Link className="gtx-more" href="/solucoes#aquisicao">Ver o pilar →</Link>
-          </article>
-          <article className="gtx-card gtx-goldtop gtx-pillar" id="revops">
-            <span className="gtx-num">02</span>
-            <h3>RevOps, Dados & Inteligência</h3>
-            <p>Atribuição confiável, estruturação de CRM, dashboards executivos, ciência de dados aplicada e controles contra perdas e vazamentos de receita.</p>
-            <Link className="gtx-more" href="/solucoes#revops">Ver o pilar →</Link>
-          </article>
-          <article className="gtx-card gtx-goldtop gtx-pillar" id="engenharia">
-            <span className="gtx-num">03</span>
-            <h3>Engenharia & Sistemas sob Medida</h3>
-            <p>Integrações entre canais e ERPs, automações e agentes de IA no fluxo atual, lojas Shopify customizadas e aplicações web pensadas para vender e operar.</p>
-            <Link className="gtx-more" href="/solucoes#engenharia">Ver o pilar →</Link>
-          </article>
+
+        <div className="gtx-pillar-tabs" role="tablist" aria-label="Pilares">
+          {PILLARS.map((pillar, index) => (
+            <button
+              key={pillar.id}
+              type="button"
+              role="tab"
+              id={`gtx-tab-${pillar.id}`}
+              aria-selected={active === index}
+              aria-controls={pillar.id}
+              className={active === index ? 'is-active' : undefined}
+              onClick={() => setActive(index)}
+            >
+              <span className="gtx-badge-num">{pillar.n}</span>
+              {pillar.title}
+            </button>
+          ))}
         </div>
+
+        <div className="gtx-grid3 gtx-pillars">
+          {PILLARS.map((pillar, index) => (
+            <article
+              key={pillar.id}
+              className={`gtx-live gtx-pillar${active === index ? ' is-active' : ''}`}
+              id={pillar.id}
+              role="tabpanel"
+              aria-labelledby={`gtx-tab-${pillar.id}`}
+            >
+              <div className="gtx-pillar-top">
+                <span className="gtx-badge-num">{pillar.n}</span>
+                <span className="gtx-ico">
+                  <PillarIcon name={pillar.icon} />
+                </span>
+              </div>
+              <h3>{pillar.title}</h3>
+              {compact ? <p>{pillar.detail}</p> : null}
+              <ul>
+                {pillar.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <Link className="gtx-more" href={pillar.href}>Ver o pilar</Link>
+            </article>
+          ))}
+        </div>
+
         {compact ? null : (
           <div className="gtx-actions">
-            <GtxButton href="/solucoes" variant="line-dark">Explorar as soluções em detalhe</GtxButton>
+            <GtxButton href="/solucoes" variant="line-dark">Explorar as soluções</GtxButton>
           </div>
         )}
       </div>
@@ -162,16 +268,16 @@ export function HomeCases() {
       <div className="gtx-wrap">
         <div className="gtx-sec-head">
           <div className="gtx-eyebrow">Cases selecionados</div>
-          <h2>Menos promessa, mais entrega verificável.</h2>
-          <p className="gtx-lead gtx-muted">Projetos reais em e-commerce, performance e operação digital. Um número só entra na página quando a conta foi conferida.</p>
+          <h2>Entrega com nome.</h2>
+          <p className="gtx-lead gtx-muted">Projetos reais, com conta conferida.</p>
         </div>
 
-        <article className="gtx-case">
+        <article className="gtx-live gtx-case">
           <div className="gtx-case-txt">
-            <div className="gtx-mono gtx-tag">Case 01 · Shopify · E-commerce</div>
+            <div className="gtx-mono gtx-tag">Shopify · Loja online</div>
             <h3>Fine Tune on Minis</h3>
-            <p className="gtx-muted">Loja Shopify customizada sob medida (&quot;Garagem Noturna&quot;), carrinho &quot;Pit Stop&quot;, páginas por variante e integrações de frete e avaliações.</p>
-            <Link className="gtx-more" href="/cases/fine-tune-on-minis">Ver o case completo →</Link>
+            <p>Loja Shopify sob medida, do catálogo ao checkout.</p>
+            <Link className="gtx-more" href="/cases/fine-tune-on-minis">Ver o case</Link>
           </div>
           <div className="gtx-case-vis">
             <Image className="gtx-shot gtx-shot-main" src="/vitrine/ft-home-desktop-fold.jpg" alt="Home da loja Fine Tune on Minis" width={1920} height={1200} sizes="(max-width: 860px) 92vw, 520px" />
@@ -179,44 +285,43 @@ export function HomeCases() {
           </div>
         </article>
 
-        <article className="gtx-case is-rev">
+        <article className="gtx-live gtx-case is-rev">
           <div className="gtx-case-vis is-fl">
             <Image className="gtx-shot gtx-shot-main" src="/vitrine/fl-d-fold.jpg" alt="Página de produto da Fluido e Pool" width={1440} height={900} sizes="(max-width: 860px) 86vw, 480px" />
             <Image className="gtx-shot gtx-shot-phone" src="/vitrine/fl-m-fold.jpg" alt="Fluido e Pool no celular" width={390} height={844} sizes="(max-width: 860px) 28vw, 140px" />
           </div>
           <div className="gtx-case-txt">
-            <div className="gtx-mono gtx-tag">Case 02 · Shopify · Produto único</div>
-            <h3>Fluido e Pool <em>(eiPool)</em></h3>
-            <p className="gtx-muted">Loja de produto único em Liquid sob medida, desenhada para velocidade no celular e jornada contínua até o checkout.</p>
-            <span className="gtx-mono gtx-status">Case detalhado em preparo</span>
+            <div className="gtx-mono gtx-tag">Shopify · Produto único</div>
+            <h3>Fluido e Pool</h3>
+            <p>Loja de produto único, rápida no celular.</p>
           </div>
         </article>
 
         <div className="gtx-grid3 gtx-minis">
-          <article className="gtx-card gtx-mini">
+          <article className="gtx-live gtx-mini">
             <div className="gtx-logo-box">
               <Image src="/vitrine/logosneakers.png" alt="Sneaker Society" width={700} height={360} sizes="200px" />
             </div>
-            <small className="gtx-mono">Performance & Receita</small>
+            <small className="gtx-mono">Performance</small>
             <h4>Sneaker Society</h4>
-            <p className="gtx-muted">Gestão de tráfego pago sobre a mesma verba de anúncio, elevando o faturamento mensal de R$ 19 mil para mais de R$ 60 mil (relato de Leonardo Utida).</p>
-            <Link className="gtx-more" href="/cases/sneaker-society">Ver o case completo →</Link>
+            <p>Mesma verba, faturamento de R$ 19 mil para mais de R$ 60 mil.</p>
+            <Link className="gtx-more" href="/cases/sneaker-society">Ver o case</Link>
           </article>
-          <article className="gtx-card gtx-mini">
+          <article className="gtx-live gtx-mini">
             <div className="gtx-logo-box">
               <Image src="/vitrine/logofl.png" alt="Frasco Life" width={600} height={199} sizes="200px" />
             </div>
             <small className="gtx-mono">Cliente GTX</small>
             <h4>Frasco Life</h4>
-            <p className="gtx-muted">A operação industrial, nos canais digitais.</p>
+            <p>Operação industrial nos canais digitais.</p>
           </article>
-          <article className="gtx-card gtx-mini">
+          <article className="gtx-live gtx-mini">
             <div className="gtx-logo-box is-dark">
               <Image src="/vitrine/logojsete.png" alt="Jsete" width={600} height={325} sizes="200px" />
             </div>
             <small className="gtx-mono">Cliente GTX</small>
             <h4>Jsete</h4>
-            <p className="gtx-muted">Da loja física para a loja online.</p>
+            <p>Da loja física para a loja online.</p>
           </article>
         </div>
         <div className="gtx-actions">
@@ -228,41 +333,51 @@ export function HomeCases() {
 }
 
 export function HomeMethod({ compact = false }) {
+  const [active, setActive] = useState(0);
+
   return (
     <section className="gtx-paper" id="metodologia">
       <div className="gtx-wrap">
         {compact ? null : (
           <div className="gtx-sec-head">
             <div className="gtx-eyebrow">Metodologia</div>
-            <h2>Sem contrato longo no escuro. Começamos pelo diagnóstico.</h2>
-            <p className="gtx-lead gtx-muted">Antes de propor escopo ou investimento, entendemos onde a receita está travada ou vazando.</p>
+            <h2>Começamos pelo diagnóstico.</h2>
+            <p className="gtx-lead gtx-muted">Entendemos o gargalo antes de propor escopo.</p>
           </div>
         )}
+
+        <div className="gtx-method-nav" role="tablist" aria-label="Etapas">
+          {STEPS.map((step, index) => (
+            <button
+              key={step.n}
+              type="button"
+              role="tab"
+              aria-selected={active === index}
+              className={active === index ? 'is-active' : undefined}
+              onClick={() => setActive(index)}
+            >
+              {step.n}
+            </button>
+          ))}
+        </div>
+
         <div className="gtx-grid4 gtx-steps">
-          <div>
-            <span className="gtx-num">01</span>
-            <h4>Diagnóstico de Receita (30 min)</h4>
-            <p className="gtx-muted">Conversa direta sobre aquisição, dados e operação. Se não fizer sentido atuar, dizemos não ali mesmo.</p>
-          </div>
-          <div>
-            <span className="gtx-num">02</span>
-            <h4>Arquitetura & Plano Curto</h4>
-            <p className="gtx-muted">Mapa objetivo do que entra agora, do que fica para depois e do que não precisa ser construído.</p>
-          </div>
-          <div>
-            <span className="gtx-num">03</span>
-            <h4>Implementação no Fluxo Atual</h4>
-            <p className="gtx-muted">Entregas em produção conectadas às ferramentas que o time já usa (CRM, loja, WhatsApp, ERP, mídia).</p>
-          </div>
-          <div>
-            <span className="gtx-num">04</span>
-            <h4>Governança & Otimização Contínua</h4>
-            <p className="gtx-muted">Leitura executiva semanal, acompanhamento mensal e evolução guiada por dado real.</p>
-          </div>
+          {STEPS.map((step, index) => (
+            <button
+              key={step.n}
+              type="button"
+              className={`gtx-live gtx-step${active === index ? ' is-active' : ''}`}
+              onClick={() => setActive(index)}
+            >
+              <span className="gtx-badge-num">{step.n}</span>
+              <h4>{step.title}</h4>
+              <p>{step.text}</p>
+            </button>
+          ))}
         </div>
         {compact ? null : (
           <div className="gtx-actions">
-            <GtxButton href="/metodologia" variant="line-dark">Ver a metodologia completa</GtxButton>
+            <GtxButton href="/metodologia" variant="line-dark">Ver a metodologia</GtxButton>
           </div>
         )}
       </div>
@@ -275,11 +390,10 @@ export function HomeCta() {
     <section className="gtx-night gtx-cta">
       <div className="gtx-wrap">
         <div className="gtx-eyebrow">Próximo passo</div>
-        <h2>Diga onde a sua receita trava hoje.</h2>
-        <p className="gtx-lead gtx-muted">30 minutos de diagnóstico, direto com o fundador, sem compromisso de contrato. Resposta em horário comercial.</p>
-        <p className="gtx-muted gtx-cta-note">Atendimento remoto em todo o Brasil. Contato direto via formulário de diagnóstico, WhatsApp ({GTX_WHATSAPP_DISPLAY}) ou {GTX_EMAIL}.</p>
+        <h2>Onde a operação trava hoje?</h2>
+        <p className="gtx-lead">30 minutos, sem compromisso de contrato.</p>
         <div className="gtx-actions">
-          <GtxButton href="/contato">Agendar diagnóstico de 30 min</GtxButton>
+          <GtxButton href="/contato">Agendar diagnóstico</GtxButton>
           <GtxButton href={GTX_WHATSAPP_HREF} variant="line-light">Falar no WhatsApp</GtxButton>
         </div>
       </div>

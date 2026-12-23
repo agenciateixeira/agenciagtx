@@ -5,8 +5,8 @@ export default function HomePage() {
   return (
     <Layout
       variant="gtx"
-      title="GTX | Consultoria de Receita"
-      description="A GTX transforma aquisição, dados e sistemas em receita previsível. Diagnóstico de 30 minutos, direto com quem executa, sem contrato."
+      title="GTX | RevOps, Dados e Performance"
+      description="A GTX une RevOps, dados e performance para crescimento previsível. Diagnóstico de 30 minutos, sem contrato."
       crumbs={[{ href: '/', label: 'Início' }]}
     >
       <Home />
