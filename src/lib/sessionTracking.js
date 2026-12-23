@@ -4,6 +4,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { captureAttribution } from './attribution';
 
 // Debug mode - set to false in production
 const DEBUG = false;
@@ -89,20 +90,29 @@ const getCookie = (name) => {
 };
 
 /**
- * Extrai parâmetros da URL
+ * Captura e persiste a atribuição de primeira entrada da sessão.
+ */
+export const captureSessionAttribution = () => captureAttribution();
+
+/**
+ * Extrai parâmetros da URL, priorizando a atribuição persistida da sessão
  */
 const getUrlParams = () => {
   if (typeof window === 'undefined') return {};
 
+  const stored = captureAttribution();
   const params = new URLSearchParams(window.location.search);
   return {
-    gclid: params.get('gclid'),
-    fbclid: params.get('fbclid'),
-    utm_source: params.get('utm_source'),
-    utm_medium: params.get('utm_medium'),
-    utm_campaign: params.get('utm_campaign'),
-    utm_content: params.get('utm_content'),
-    utm_term: params.get('utm_term')
+    gclid: stored.gclid || params.get('gclid'),
+    fbclid: stored.fbclid || params.get('fbclid'),
+    ttclid: stored.ttclid || params.get('ttclid'),
+    utm_source: stored.utm_source || params.get('utm_source'),
+    utm_medium: stored.utm_medium || params.get('utm_medium'),
+    utm_campaign: stored.utm_campaign || params.get('utm_campaign'),
+    utm_content: stored.utm_content || params.get('utm_content'),
+    utm_term: stored.utm_term || params.get('utm_term'),
+    referrer_origem: stored.referrer_origem || '',
+    landing: stored.landing || window.location.pathname,
   };
 };
 
@@ -187,8 +197,8 @@ export const trackSession = async () => {
     const sessionData = {
       gtx_uid: gtxUID,
       session_id: sessionID,
-      landing_page: window.location.pathname,
-      referrer: document.referrer || 'direct',
+      landing_page: urlParams.landing || window.location.pathname,
+      referrer: urlParams.referrer_origem || document.referrer || 'direct',
 
       // UTMs
       utm_source: urlParams.utm_source,
